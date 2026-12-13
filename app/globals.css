@@ -1867,3 +1867,86 @@ thead,
     max-width: 260px;
   }
 }
+
+/* Authors + rhythm panel (1.1) */
+.authors-panel {
+  margin-bottom: 24px;
+}
+.rhythm-chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.rhythm-chips span {
+  font-size: 11px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: var(--input);
+  border-radius: 999px;
+  padding: 5px 11px;
+  white-space: nowrap;
+}
+.rhythm-chips strong {
+  color: var(--text);
+  font-size: 13px;
+}
+.author-list {
+  margin: 12px 22px 0;
+}
+.author-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 8px;
+  font-size: 12px;
+  border-radius: 8px;
+  text-align: left;
+  min-width: 0;
+}
+.author-row:hover {
+  background: var(--raised);
+}
+.author-row[aria-pressed="true"] {
+  background: var(--raised);
+  outline: 1px solid var(--line);
+}
+.author-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.author-row small {
+  color: var(--muted);
+  font-size: 10px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.author-row strong {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .authors-panel .panel-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .rhythm-chips {
+    justify-content: flex-start;
+  }
+  .author-row {
+    flex-wrap: wrap;
+    font-size: 14px;
+  }
+  .author-row small {
+    flex-basis: 100%;
+    order: 3;
+  }
+}

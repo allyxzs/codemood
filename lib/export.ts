@@ -15,7 +15,7 @@ export function exportJSON(commits: AnalyzedCommit[]) {
         JSON.stringify(
           {
             app: "CodeMood",
-            version: "1.0.0",
+            version: "1.1.0",
             exportedAt: new Date().toISOString(),
             commits,
           },
@@ -26,6 +26,41 @@ export function exportJSON(commits: AnalyzedCommit[]) {
       { type: "application/json" },
     ),
     "codemood-analysis.json",
+  );
+}
+// Spreadsheet-friendly diary export. Fields are quoted, embedded quotes are
+// doubled and a leading =, +, - or @ is neutralized so a commit message can
+// never become a spreadsheet formula. A BOM keeps accents intact in Excel.
+export function csvText(commits: AnalyzedCommit[]) {
+  const cell = (value: string) => {
+    const safe = /^[=+\-@\t\r]/.test(value) ? "'" + value : value;
+    return '"' + safe.replace(/"/g, '""') + '"';
+  };
+  const rows = commits.map((c) =>
+    [
+      c.date,
+      c.repo,
+      c.sha,
+      c.author,
+      MOODS[c.mood].label,
+      String(c.intensity),
+      c.message.replace(/\s+/g, " ").trim(),
+    ]
+      .map(cell)
+      .join(";"),
+  );
+  return (
+    "\uFEFF" +
+    ["data;repositorio;sha;autor;humor;intensidade;mensagem", ...rows].join(
+      "\r\n",
+    ) +
+    "\r\n"
+  );
+}
+export function exportCSV(commits: AnalyzedCommit[]) {
+  download(
+    new Blob([csvText(commits)], { type: "text/csv;charset=utf-8" }),
+    "codemood-diario.csv",
   );
 }
 export async function exportCard(
@@ -129,7 +164,7 @@ export async function exportCard(
     60,
     590,
   );
-  ctx.fillText("codemood / v1.0", 1000, 590);
+  ctx.fillText("codemood / v1.1", 1000, 590);
   await new Promise<void>((resolve, reject) =>
     canvas.toBlob((blob) => {
       if (!blob) return reject(new Error("Não foi possível gerar a imagem."));

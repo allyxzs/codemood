@@ -6,10 +6,12 @@
 
 Uma timeline das pequenas vitórias, dos dias difíceis e da energia de “na minha máquina funciona”.
 
-![Version](https://img.shields.io/badge/version-1.0.0-b69aff?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.1.0-b69aff?style=flat-square)
 ![Next.js](https://img.shields.io/badge/Next.js-16-16161e?style=flat-square&logo=nextdotjs)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-85b7f6?style=flat-square&logo=typescript)
 ![Local analysis](https://img.shields.io/badge/analysis-local-83d9b4?style=flat-square)
+![CI](https://img.shields.io/github/actions/workflow/status/allyxzs/codemood/ci.yml?style=flat-square&label=CI)
+![Tests](https://img.shields.io/badge/tests-61-83d9b4?style=flat-square)
 ![MIT](https://img.shields.io/badge/license-MIT-f6c777?style=flat-square)
 
 [Experiência](#a-experiência) · [Humores](#seis-humores-muitas-histórias) · [Começar](#rodando-localmente) · [Arquitetura](docs/ARCHITECTURE.md) · [Contribuir](CONTRIBUTING.md)
@@ -28,25 +30,42 @@ CodeMood transforma mensagens de commits em uma retrospectiva visual. Ele reconh
 > `finally! it works 🎉` → feliz  
 > `temp hack, fix it later` → caótico
 
+![CodeMood em ação: visão geral, autores e diário, comparação e destaques](assets/demo.gif)
+
 **É uma interpretação da linguagem, não um diagnóstico emocional.** Ironia, contexto e estilos de escrita podem mudar completamente o sentido de uma mensagem. Use os resultados para conversar e refletir, não para avaliar a saúde ou o desempenho de pessoas.
 
 ## A experiência
 
-| Recurso                      | O que você encontra                                                                                           |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Importação do GitHub**     | Cole uma URL ou `owner/repo`; escolha uma branch opcional. Até 500 commits recentes de repositórios públicos. |
-| **Timeline emocional**       | Gráfico interativo com média semanal ou mensal, datas em UTC e tooltip por período.                           |
-| **Distribuição de humores**  | Seis categorias, contagens e porcentagens calculadas sobre o mesmo recorte.                                   |
-| **Filtros combinados**       | Projeto, data inicial/final, autor e humor; busca por mensagem, autor ou SHA no diário.                       |
-| **Retrospectiva explicável** | Abra um commit para ver a mensagem completa e as expressões que determinaram a classificação.                 |
-| **Comparação de projetos**   | Gráficos e distribuições lado a lado; até oito projetos salvos neste navegador.                               |
-| **Destaques automáticos**    | As mensagens de maior intensidade textual, com contexto e motivo da classificação.                            |
-| **Commit do mês**            | Escolha o mês e descubra o destaque entre os commits do recorte.                                              |
-| **Cartões compartilháveis**  | Baixe a timeline ou um commit em PNG de 1200 × 630. Nada é publicado automaticamente.                         |
-| **Exportação JSON**          | Leve os commits filtrados e suas classificações para outras análises.                                         |
-| **Dark / light**             | Tema escuro “developer insomnia” e modo claro, com preferência persistida.                                    |
-| **Demo pronta**              | Dois repositórios fictícios para explorar sem conta, token ou configuração.                                   |
-| **OAuth opcional**           | Conexão com GitHub via state + PKCE e cookie cifrado, após configurar as credenciais.                         |
+| Recurso                      | O que você encontra                                                                                                                                                     |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Importação do GitHub**     | Cole `owner/repo`, a URL do repositório, a URL de uma branch (`.../tree/<branch>`) ou o remoto SSH; branch opcional. Até 500 commits recentes de repositórios públicos. |
+| **Timeline emocional**       | Gráfico interativo com média semanal ou mensal, datas em UTC e tooltip por período.                                                                                     |
+| **Distribuição de humores**  | Seis categorias, contagens e porcentagens calculadas sobre o mesmo recorte.                                                                                             |
+| **Filtros combinados**       | Projeto, data inicial/final, autor e humor; busca sem acento por mensagem, autor, SHA ou repositório no diário.                                                         |
+| **Retrospectiva explicável** | Abra um commit para ver a mensagem completa e as expressões que determinaram a classificação.                                                                           |
+| **Comparação de projetos**   | Gráficos e distribuições lado a lado; até oito projetos salvos neste navegador.                                                                                         |
+| **Destaques automáticos**    | As mensagens de maior intensidade textual, com contexto e motivo da classificação.                                                                                      |
+| **Commit do mês**            | Escolha o mês e descubra o destaque entre os commits do recorte.                                                                                                        |
+| **Cartões compartilháveis**  | Baixe a timeline ou um commit em PNG de 1200 × 630. Nada é publicado automaticamente.                                                                                   |
+| **Autores e ritmo**          | Quem mais commitou no recorte, o tom mais frequente de cada autor, dias ativos e maior sequência de dias. Toque em um autor para filtrar.                               |
+| **Exportação JSON e CSV**    | Leve os commits filtrados e suas classificações para outras análises ou para a planilha.                                                                                |
+| **Dark / light**             | Tema escuro “developer insomnia” e modo claro, com preferência persistida.                                                                                              |
+| **Demo pronta**              | Dois repositórios fictícios para explorar sem conta, token ou configuração.                                                                                             |
+| **OAuth opcional**           | Conexão com GitHub via state + PKCE e cookie cifrado, após configurar as credenciais.                                                                                   |
+
+|                              Visão geral                              |                   Comparar projetos                    |                 Melhores commits                  |
+| :-------------------------------------------------------------------: | :----------------------------------------------------: | :-----------------------------------------------: |
+| ![Visão geral com timeline e distribuição](assets/01-visao-geral.png) | ![Comparação de dois projetos](assets/02-comparar.png) | ![Destaques automáticos](assets/03-destaques.png) |
+
+## Novidades da 1.1
+
+- **Versão estática opcional para GitHub Pages** (`npm run build:static`): demo, análise e importação de repositórios públicos rodam inteiras no navegador, direto na API pública do GitHub. O login OAuth continua exclusivo da versão com servidor — na página estática o botão explica isso em vez de falhar.
+- **Painel “Quem conta essa história”**: autores do recorte com tom predominante e percentual positivo, dias ativos e maior sequência de dias (na amostra, em UTC).
+- **CSV do diário** ao lado do JSON, pronto para planilha (acentos preservados, mensagens nunca viram fórmula).
+- **Busca sem acento** (`cafe` encontra `café`) e também pelo nome do repositório.
+- **Importação mais tolerante**: aceita URL sem `https://`, com `www.`, remoto SSH e URL de branch; erro de cota do GitHub diz em quantos minutos ela renova.
+- **Dicionário e negação corrigidos por medição**: `orgulhoso`, `frustrada`, `cansada`, `caótico`, `happy` e `angry` agora são reconhecidos; `não estou nada cansado` e `not at all tired` deixam de contar como cansaço; `yay, it works on my machine, love it` não perde mais os sinais felizes por causa da ironia.
+- **Robustez**: um projeto salvo corrompido não apaga mais os outros do navegador; commits malformados ou duplicados da API são ignorados em vez de quebrar a análise; empate no tom mais frequente não infla mais a categoria emocional; rótulos mensais mostram o ano (`nov/26`).
 
 ## Seis humores, muitas histórias
 
@@ -83,13 +102,14 @@ npm run dev
 
 Abra **http://localhost:3000**. A demo e a importação pública funcionam sem `.env`.
 
-| Comando             | Finalidade                                          |
-| ------------------- | --------------------------------------------------- |
-| `npm run dev`       | Ambiente de desenvolvimento                         |
-| `npm test`          | Testes da análise, agregação, GitHub e criptografia |
-| `npm run typecheck` | Verificação TypeScript                              |
-| `npm run build`     | Build de produção                                   |
-| `npm start`         | Servidor de produção após o build                   |
+| Comando                | Finalidade                                          |
+| ---------------------- | --------------------------------------------------- |
+| `npm run dev`          | Ambiente de desenvolvimento                         |
+| `npm test`             | Testes da análise, agregação, GitHub e criptografia |
+| `npm run typecheck`    | Verificação TypeScript                              |
+| `npm run build`        | Build de produção (com servidor e rotas de API)     |
+| `npm start`            | Servidor de produção após o build                   |
+| `npm run build:static` | Exportação estática para GitHub Pages em `out/`     |
 
 ### Conexão opcional com GitHub
 
@@ -111,7 +131,7 @@ O escopo é `read:user`. Esta versão analisa **somente repositórios públicos*
 | Exportação   | Canvas PNG e JSON                              |
 | Qualidade    | Node test runner · TypeScript · GitHub Actions |
 
-Compatível com ambientes Node.js e Vercel. As rotas de API precisam de servidor: este projeto não é uma exportação HTML estática.
+Compatível com ambientes Node.js e Vercel. As rotas de API (proxy autenticado e OAuth) precisam de servidor, mas desde a 1.1 existe também uma **exportação estática opcional** para GitHub Pages: `npm run build:static` gera `out/` sob o caminho `/codemood`, onde a demo e a importação pública funcionam no navegador e o login fica indisponível com aviso explícito. O comportamento padrão com servidor não muda.
 
 ## Privacidade e limites
 
@@ -120,6 +140,7 @@ Compatível com ambientes Node.js e Vercel. As rotas de API precisam de servidor
 - Projetos com vários autores representam um conjunto de mensagens. O nome “seu humor” não significa que todos os commits sejam seus.
 - A classificação é heurística: sarcasmo, negações complexas, idiomas e mensagens sem contexto podem gerar erros.
 - Os dados locais podem ser apagados em **Como funciona**. Sair da conta encerra a sessão separadamente.
+- Na versão estática (GitHub Pages) não há login: a cota da API pública sem autenticação é menor, e os projetos salvos ficam na origem do Pages, separados dos da versão com servidor (localStorage é por origem).
 - Revise mensagens e nomes de autores antes de compartilhar um cartão.
 
 ## Próximos capítulos

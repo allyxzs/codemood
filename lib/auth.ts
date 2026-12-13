@@ -7,13 +7,23 @@ export const cookieOptions = {
   sameSite: "lax" as const,
   path: "/",
 };
-export const configured = () =>
-  Boolean(
-    process.env.GITHUB_CLIENT_ID &&
-    process.env.GITHUB_CLIENT_SECRET &&
-    /^[a-f0-9]{64}$/i.test(process.env.SESSION_SECRET || "") &&
-    process.env.APP_URL,
-  );
+export const configured = () => {
+  if (
+    !process.env.GITHUB_CLIENT_ID ||
+    !process.env.GITHUB_CLIENT_SECRET ||
+    !/^[a-f0-9]{64}$/i.test(process.env.SESSION_SECRET || "") ||
+    !process.env.APP_URL
+  )
+    return false;
+  try {
+    // A malformed or non-HTTPS (in production) APP_URL disables OAuth
+    // gracefully instead of failing the login routes with a 500.
+    const url = new URL(process.env.APP_URL);
+    return process.env.NODE_ENV !== "production" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+};
 export function appUrl() {
   const url = new URL(process.env.APP_URL || "http://localhost:3000");
   if (process.env.NODE_ENV === "production" && url.protocol !== "https:")

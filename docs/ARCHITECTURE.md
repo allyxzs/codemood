@@ -1,6 +1,11 @@
 # Arquitetura
 
-CodeMood 1.0 é uma aplicação Next.js App Router com interface React e API no mesmo projeto. A análise é determinística e executada no navegador, sem serviço externo de IA.
+CodeMood é uma aplicação Next.js App Router com interface React e API no mesmo projeto. A análise é determinística e executada no navegador, sem serviço externo de IA.
+
+Desde a 1.1 existem dois modos de publicação, sem mudança de comportamento no modo padrão:
+
+- **Servidor (padrão)**: `npm run build` + `npm start` (ou Vercel). Rotas `/api` fazem proxy da importação com o token OAuth opcional e cuidam da sessão.
+- **Estático (GitHub Pages)**: `npm run build:static` gera `out/` sob `/codemood`. O script `scripts/build-static.mjs` afasta `app/api` só durante esse build (e sempre restaura). No navegador, a importação pública chama `api.github.com` direto (CORS público, sem token) reutilizando `importRepository` de `lib/github.ts`; o botão de login explica que OAuth precisa da versão com servidor. Dados salvos ficam na origem do Pages.
 
 ## Caminho dos dados
 
@@ -20,6 +25,8 @@ CodeMood 1.0 é uma aplicação Next.js App Router com interface React e API no 
 | `lib/github.ts`                 | Validação da URL, paginação e mensagens de erro         |
 | `lib/sentiment.ts`              | Regras PT/EN, filtros, agregação e destaques            |
 | `lib/demo.ts`                   | Dados fictícios determinísticos, relativos ao dia atual |
+| `lib/storage.ts`                | Validação dos projetos salvos (salva os válidos)        |
+| `scripts/build-static.mjs`      | Build estático opcional para GitHub Pages               |
 | `lib/export.ts`                 | Exportação local de PNG e JSON                          |
 | `components/dashboard.tsx`      | Estado e navegação do dashboard                         |
 | `components/timeline-chart.tsx` | Gráfico Recharts carregado no cliente                   |
@@ -43,6 +50,6 @@ Escopo `read:user`, fluxo authorization code, state aleatório e PKCE S256. Cook
 
 ## Critérios de análise
 
-Correspondências recebem pesos de 2 (feliz) ou 3 (demais humores). A categoria com a maior soma vence; empates seguem a ordem feliz, orgulhoso, neutro, frustrado, caótico, cansado. Sem correspondências: neutro. A negação simples é detectada nas palavras imediatamente anteriores; ironia e negações complexas podem falhar. A expressão “works on my machine” suprime o sinal positivo de “it works”. Apenas os primeiros 5.000 caracteres da mensagem entram na análise.
+Correspondências recebem pesos de 2 (feliz) ou 3 (demais humores). A categoria com a maior soma vence; empates seguem a ordem feliz, orgulhoso, neutro, frustrado, caótico, cansado. Sem correspondências: neutro. A negação é detectada nas palavras imediatamente anteriores, atravessando intensificadores e auxiliares conhecidos (“não estou nada cansado”, “not at all tired”), mas não outras palavras (“not happy but proud” mantém o orgulho); ironia e negações complexas podem falhar. A expressão “works on my machine” suprime apenas o sinal positivo de “it works”, preservando outras evidências felizes da mensagem. Apenas os primeiros 5.000 caracteres da mensagem entram na análise.
 
 Intensidade é a soma dos pesos da categoria escolhida; não é uma probabilidade. A pontuação da linha é a média dos valores de categoria multiplicada por 100. Feliz/orgulhoso = +1, frustrado = −1, cansado = −0,7, caótico/neutro = 0. A distribuição mantém as seis categorias separadas. Semanas iniciam na segunda-feira. Períodos sem commits não geram pontos, e o gráfico conecta os períodos com dados.

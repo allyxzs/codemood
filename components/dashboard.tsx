@@ -29,19 +29,28 @@ import {
 } from "lucide-react";
 import {
   analyze,
+  authorStats,
   breakdown,
   commitOfMonth,
+  dayStreaks,
+  dominantMood,
   filterCommits,
-  timeline,
+  searchCommits,
 } from "@/lib/sentiment";
 import { MOODS, type Repository, type AnalyzedCommit } from "@/lib/types";
 import { makeDemo } from "@/lib/demo";
-import { exportCard, exportJSON } from "@/lib/export";
+import { exportCSV, exportCard, exportJSON } from "@/lib/export";
+import { importRepository } from "@/lib/github";
+import { parseSavedRepos } from "@/lib/storage";
 const Chart = dynamic(() => import("./timeline-chart"), {
   ssr: false,
   loading: () => <div className="chart skeleton" />,
 });
 const STORAGE = "codemood.repositories.v1";
+// Static export (GitHub Pages): no API routes, so public repositories are
+// imported straight from api.github.com and OAuth login is unavailable.
+const STATIC = process.env.NEXT_PUBLIC_STATIC_EXPORT === "1";
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 type Tab = "overview" | "compare" | "highlights" | "about";
 const nav = [
   { id: "overview", label: "Visão geral", icon: LayoutDashboard },
@@ -58,27 +67,6 @@ function Badge({ commit }: { commit: AnalyzedCommit }) {
     >
       {mood.emoji} {mood.label}
     </span>
-  );
-}
-function safeSaved(value: unknown): value is Repository[] {
-  return (
-    Array.isArray(value) &&
-    value.length <= 8 &&
-    value.every(
-      (r) =>
-        r &&
-        typeof r.name === "string" &&
-        typeof r.branch === "string" &&
-        !r.demo &&
-        Array.isArray(r.commits) &&
-        r.commits.length <= 500 &&
-        r.commits.every(
-          (c: Record<string, unknown>) =>
-            ["sha", "message", "date", "author", "repo"].every(
-              (k) => typeof c[k] === "string",
-            ) && !Number.isNaN(Date.parse(c.date as string)),
-        ),
-    )
   );
 }
 export default function Dashboard() {
@@ -114,8 +102,8 @@ export default function Dashboard() {
     try {
       const raw = localStorage.getItem(STORAGE);
       if (raw) {
-        const data = JSON.parse(raw);
-        if (safeSaved(data) && data.length) initial = data;
+        const data = parseSavedRepos(JSON.parse(raw));
+        if (data.length) initial = data;
       }
       const saved = localStorage.getItem("codemood.theme");
       if (saved === "light") setTheme("light");
@@ -124,10 +112,11 @@ export default function Dashboard() {
     }
     setRepos(initial);
     setReady(true);
-    fetch("/api/auth/session")
-      .then((r) => r.json())
-      .then(setSession)
-      .catch(() => {});
+    if (!STATIC)
+      fetch("/api/auth/session")
+        .then((r) => r.json())
+        .then(setSession)
+        .catch(() => {});
     if (new URLSearchParams(location.search).get("auth") === "error") {
       setNotice(
         "Não foi possível conectar ao GitHub. Você ainda pode analisar repositórios públicos.",
@@ -186,11 +175,9 @@ export default function Dashboard() {
     .reverse();
   const activeMonth = months.includes(month) ? month : months[0] || "";
   const winner = commitOfMonth(commits, activeMonth);
-  const searched = commits.filter((c) =>
-    (c.message + " " + c.author + " " + c.sha)
-      .toLowerCase()
-      .includes(query.toLowerCase()),
-  );
+  const searched = searchCommits(commits, query);
+  const authors = useMemo(() => authorStats(commits), [commits]);
+  const rhythm = useMemo(() => dayStreaks(commits), [commits]);
   const paged = searched.slice((page - 1) * 10, page * 10);
   useEffect(() => setPage(1), [selected, from, to, author, mood, query, repos]);
   const demo = repos.some((r) => r.demo);
@@ -217,14 +204,32 @@ export default function Dashboard() {
     setLoading(true);
     controller.current = new AbortController();
     try {
-      const res = await fetch(
-        "/api/commits?" + new URLSearchParams({ repo: repoInput, branch }),
-        { signal: controller.current.signal },
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      let data: Repository;
+      if (STATIC) {
+        // No server: talk to the public GitHub API from the browser.
+        data = await importRepository(repoInput, branch);
+      } else {
+        const res = await fetch(
+          "/api/commits?" + new URLSearchParams({ repo: repoInput, branch }),
+          { signal: controller.current.signal },
+        );
+        const body = await res.json().catch(() => null);
+        if (!res.ok)
+          throw new Error(
+            body?.error || "Não foi possível importar. Tente novamente.",
+          );
+        if (
+          !body ||
+          typeof body.name !== "string" ||
+          !Array.isArray(body.commits)
+        )
+          throw new Error("Resposta inesperada do servidor. Tente novamente.");
+        data = body;
+      }
+      let dropped = "";
       setRepos((prev) => {
         const real = prev.filter((r) => !r.demo && r.name !== data.name);
+        if (real.length >= 8) dropped = real[0].name;
         return [...real.slice(-7), data];
       });
       setSelected(data.name);
@@ -232,7 +237,12 @@ export default function Dashboard() {
       setTab("overview");
       setQuery("");
       dialog.current?.close();
-      setNotice(`${data.commits.length} commits importados de ${data.name}.`);
+      setNotice(
+        `${data.commits.length} commits importados de ${data.name}.` +
+          (dropped
+            ? ` Limite de 8 projetos: ${dropped} saiu da lista local.`
+            : ""),
+      );
     } catch (e) {
       if (e instanceof Error && e.name !== "AbortError") setError(e.message);
     } finally {
@@ -267,8 +277,8 @@ export default function Dashboard() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="brand" href="/" aria-label="CodeMood início">
-          <img src="/icon.svg" alt="" width="38" height="38" />
+        <a className="brand" href={`${BASE}/`} aria-label="CodeMood início">
+          <img src={`${BASE}/icon.svg`} alt="" width="38" height="38" />
           <span>
             Code<span className="brand-light">Mood</span>
             <small>YOUR CODE HAS FEELINGS.</small>
@@ -352,7 +362,7 @@ export default function Dashboard() {
             <ArrowUpRight size={14} />
           </a>
           <div className="version">
-            FEITO PARA HUMANOS QUE PROGRAMAM <span>v1.0</span>
+            FEITO PARA HUMANOS QUE PROGRAMAM <span>v1.1</span>
           </div>
         </div>
       </aside>
@@ -395,7 +405,12 @@ export default function Dashboard() {
               <button
                 className="button small"
                 onClick={() => {
-                  if (session.configured) location.href = "/api/auth/login";
+                  if (STATIC)
+                    setNotice(
+                      "Versão estática (GitHub Pages): o login com GitHub precisa da versão com servidor. A importação de repositórios públicos funciona direto daqui.",
+                    );
+                  else if (session.configured)
+                    location.href = "/api/auth/login";
                   else
                     setNotice(
                       "OAuth opcional: configure as variáveis do .env.example. Você já pode importar repositórios públicos por URL.",
@@ -719,6 +734,62 @@ export default function Dashboard() {
                   Guardar esse momento
                 </button>
               </section>
+              <section className="panel authors-panel">
+                <div className="panel-heading">
+                  <div>
+                    <h2>Quem conta essa história</h2>
+                    <p>Autores do recorte e o tom mais frequente de cada um.</p>
+                  </div>
+                  <div className="rhythm-chips">
+                    <span>
+                      <strong>{rhythm.activeDays}</strong> dias ativos
+                    </span>
+                    <span>
+                      <strong>{rhythm.longestStreak}</strong>{" "}
+                      {rhythm.longestStreak === 1
+                        ? "dia de sequência"
+                        : "dias de sequência"}
+                    </span>
+                  </div>
+                </div>
+                {authors.length ? (
+                  <div className="author-list">
+                    {authors.map((a) => (
+                      <button
+                        className="author-row"
+                        key={a.author}
+                        onClick={() => {
+                          setAuthor(author === a.author ? "" : a.author);
+                          setShowFilters(true);
+                        }}
+                        aria-pressed={author === a.author}
+                      >
+                        <span className="author-name">{a.author}</span>
+                        <small>
+                          {a.count} commits · {Math.round(a.percent)}% do
+                          recorte
+                        </small>
+                        <span
+                          className="badge"
+                          style={{
+                            color: a.dominant.color,
+                            background: `${a.dominant.color}15`,
+                          }}
+                        >
+                          {a.dominant.emoji} {a.dominant.label}
+                        </span>
+                        <strong>{a.positivePercent}% positivo</strong>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="empty-small">Sem autores neste recorte.</p>
+                )}
+                <p className="panel-footnote">
+                  Toque em um autor para filtrar o recorte. Dias e sequência
+                  contam apenas a amostra importada, em UTC.
+                </p>
+              </section>
               <section className="panel commits-panel">
                 <div className="panel-heading">
                   <div>
@@ -789,6 +860,14 @@ export default function Dashboard() {
                     <Download size={14} />
                     Exportar JSON
                   </button>
+                  <button
+                    className="text-button"
+                    disabled={!commits.length}
+                    onClick={() => exportCSV(commits)}
+                  >
+                    <Download size={14} />
+                    Exportar CSV
+                  </button>
                   <span>
                     {page} / {Math.max(1, Math.ceil(searched.length / 10))}
                   </span>
@@ -823,7 +902,7 @@ export default function Dashboard() {
                       mood,
                     ),
                     d = breakdown(list),
-                    dominant = [...d].sort((a, b) => b.count - a.count)[0];
+                    dominant = dominantMood(list);
                   return (
                     <article className="panel comparison-card" key={r.name}>
                       <div className="panel-heading">
@@ -965,6 +1044,14 @@ export default function Dashboard() {
                   de IA. OAuth é opcional e usa somente o escopo read:user; esta
                   versão analisa repositórios públicos.
                 </p>
+                {STATIC && (
+                  <p>
+                    Você está na versão estática (GitHub Pages): a importação
+                    pública consulta a API do GitHub direto do navegador, sem
+                    servidor intermediário, e o login OAuth não está disponível
+                    aqui. Os dados locais ficam nesta origem.
+                  </p>
+                )}
                 <p>
                   Exportar cria um arquivo no seu dispositivo. Nenhum cartão é
                   publicado automaticamente. Revise as mensagens antes de
@@ -998,7 +1085,7 @@ export default function Dashboard() {
           )}
           <footer>
             <span>
-              <img src="/icon.svg" width="19" height="19" alt="" />
+              <img src={`${BASE}/icon.svg`} width="19" height="19" alt="" />
               CodeMood <span className="footer-dot">·</span> Código tem
               história. Você também.
             </span>
